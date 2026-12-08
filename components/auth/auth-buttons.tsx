@@ -16,7 +16,15 @@ export function GoogleSignInButton() {
   );
 }
 
-export function LocalTestSignInForm({ defaultEmail }: { defaultEmail: string }) {
+export function TestSignInForm({
+  defaultEmail,
+  environmentLabel,
+  providerId,
+}: {
+  defaultEmail: string;
+  environmentLabel: string;
+  providerId: "local-test" | "uat-test";
+}) {
   const router = useRouter();
   const [email, setEmail] = useState(defaultEmail);
   const [password, setPassword] = useState("");
@@ -27,13 +35,13 @@ export function LocalTestSignInForm({ defaultEmail }: { defaultEmail: string }) 
     event.preventDefault();
     setError("");
     startTransition(async () => {
-      const result = await signIn("local-test", {
+      const result = await signIn(providerId, {
         email,
         password,
         redirect: false,
       });
       if (!result || result.error) {
-        setError("The configured local test email or password did not match.");
+        setError("The configured test email or password did not match.");
         return;
       }
       router.replace("/");
@@ -42,9 +50,9 @@ export function LocalTestSignInForm({ defaultEmail }: { defaultEmail: string }) 
 
   return (
     <form className="local-test-login" onSubmit={handleSubmit}>
-      <h2>Local development sign-in</h2>
+      <h2>{environmentLabel} sign-in</h2>
       <label className="access-control-field">
-        Dev email
+        Email
         <input
           autoComplete="username"
           onChange={(event) => setEmail(event.target.value)}
@@ -54,7 +62,7 @@ export function LocalTestSignInForm({ defaultEmail }: { defaultEmail: string }) 
         />
       </label>
       <label className="access-control-field">
-        Dev password
+        Password
         <input
           autoComplete="current-password"
           onChange={(event) => setPassword(event.target.value)}
@@ -65,7 +73,7 @@ export function LocalTestSignInForm({ defaultEmail }: { defaultEmail: string }) 
       </label>
       {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
       <button className="button button-secondary" disabled={isPending} type="submit">
-        {isPending ? "Signing in…" : "Sign in with dev account"}
+        {isPending ? "Signing in…" : `Sign in with ${environmentLabel} account`}
       </button>
     </form>
   );

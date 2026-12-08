@@ -22,11 +22,22 @@ Configure these server environment variables before starting the application:
 
 - `AUTH_SECRET`: a strong random secret for Auth.js sessions.
 - `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`: OAuth client credentials for the Google provider. Add the deployment callback URL `https://<host>/api/auth/callback/google` to the Google OAuth client.
-- `GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY`, and `GOOGLE_SHEET_ID`: a service account with access to the spreadsheet containing the `Access_Control` sheet. The sheet must have email and role columns in A:B, with a header row in row 1.
+- `GOOGLE_CLIENT_EMAIL` and `GOOGLE_PRIVATE_KEY`: a service account with access to the configured spreadsheet.
+- `GOOGLE_SHEET_ID`: the spreadsheet ID for non-UAT environments. UAT uses `GOOGLE_SHEET_ID_UAT`.
 
 Do not add OAuth or service-account credentials to source control or expose them through `NEXT_PUBLIC_` variables. Google sign-in accepts verified Google email addresses; the server resolves each role from `Access_Control` and does not trust a role from the browser. `Admin` can manage access at `/access-control`; `Management` and `Admin` can use the existing management workflows, and `Floor` users have sensitive rates masked in supported data.
 
 The `Access_Control` cache is invalidated after role changes. If an account is not listed, it receives the Access Denied view. For a new sheet, add the `Email` and `Role` header row and seed the first Admin account manually; the application then prevents removing the last Admin.
+
+### Netlify UAT setup
+
+Netlify environment variables replace `.env.local` for deployed builds; configure these as server-only variables in the UAT site's environment settings:
+
+- `APP_ENVIRONMENT=uat` selects UAT behavior and the `GOOGLE_SHEET_ID_UAT` spreadsheet ID. Use the ID from the Google Sheets URL for `Order_Inventory_Tracker_Connect_UAT_HS`, not its display name.
+- `AUTH_ENABLE_UAT_LOGIN=true`, `AUTH_UAT_EMAIL`, and `AUTH_UAT_PASSWORD` enable the UAT test login. Keep the password in Netlify's secret environment-variable settings, never in source control. This login is accepted only when `APP_ENVIRONMENT` is `uat`; rotate the temporary test password and use a strong value.
+- Set `AUTH_SECRET`, `GOOGLE_CLIENT_EMAIL`, and `GOOGLE_PRIVATE_KEY` as usual, and grant the service account access to the UAT spreadsheet.
+
+The UAT spreadsheet must contain an `Access_Control` tab with email and role columns in A:B and a header row in row 1. Add the UAT test email there with the minimum role it needs; successful sign-in alone does not grant application access. The Google sign-in button remains available when Google OAuth variables are configured.
 
 ### Local development sign-in without Google
 

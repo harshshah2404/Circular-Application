@@ -10,6 +10,9 @@ function requiredEnvironmentVariable(name: string) {
 }
 
 export function getGoogleSheetsConnection() {
+  const spreadsheetIdEnvironmentVariable = process.env.APP_ENVIRONMENT === "uat"
+    ? "GOOGLE_SHEET_ID_UAT"
+    : "GOOGLE_SHEET_ID";
   const auth = new google.auth.JWT({
     email: requiredEnvironmentVariable("GOOGLE_CLIENT_EMAIL"),
     key: requiredEnvironmentVariable("GOOGLE_PRIVATE_KEY").replace(/\\n/g, "\n"),
@@ -18,6 +21,6 @@ export function getGoogleSheetsConnection() {
 
   return {
     sheets: google.sheets({ version: "v4", auth }),
-    spreadsheetId: requiredEnvironmentVariable("GOOGLE_SHEET_ID"),
+    spreadsheetId: requiredEnvironmentVariable(spreadsheetIdEnvironmentVariable),
   };
 }
