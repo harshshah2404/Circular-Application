@@ -34,7 +34,7 @@ The `Access_Control` cache is invalidated after role changes. If an account is n
 Netlify environment variables replace `.env.local` for deployed builds; configure these as server-only variables in the UAT site's environment settings:
 
 - `APP_ENVIRONMENT=uat` selects UAT behavior and the `GOOGLE_SHEET_ID_UAT` spreadsheet ID. Use the ID from the Google Sheets URL for `Order_Inventory_Tracker_Connect_UAT_HS`, not its display name.
-- `AUTH_ENABLE_UAT_LOGIN=true`, `AUTH_UAT_EMAIL`, and `AUTH_UAT_PASSWORD` enable the UAT test login. Keep the password in Netlify's secret environment-variable settings, never in source control. This login is accepted only when `APP_ENVIRONMENT` is `uat`; rotate the temporary test password and use a strong value.
+- `AUTH_ENABLE_UAT_LOGIN=true` and `AUTH_UAT_EMAIL` enable the UAT test login form. `AUTH_UAT_PASSWORD` is checked only when signing in; configure it as a secret with Netlify **Functions/Runtime** scope, not **Builds** scope, so it is not embedded in build artifacts. Never put it in source control; use a strong, unique password.
 - Set `AUTH_SECRET`, `GOOGLE_CLIENT_EMAIL`, and `GOOGLE_PRIVATE_KEY` as usual, and grant the service account access to the UAT spreadsheet.
 
 The UAT spreadsheet must contain an `Access_Control` tab with email and role columns in A:B and a header row in row 1. Add the UAT test email there with the minimum role it needs; successful sign-in alone does not grant application access. The Google sign-in button remains available when Google OAuth variables are configured.

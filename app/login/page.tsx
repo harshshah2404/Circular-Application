@@ -13,7 +13,7 @@ export default async function LoginPage() {
   );
   const uatSignInConfigured = process.env.APP_ENVIRONMENT === "uat"
     && process.env.AUTH_ENABLE_UAT_LOGIN === "true"
-    && Boolean(uatEmail && process.env.AUTH_UAT_PASSWORD);
+    && Boolean(uatEmail);
   const localSignInConfigured = process.env.NODE_ENV === "development"
     && process.env.AUTH_ENABLE_DEV_LOGIN === "true"
     && Boolean(localEmail && process.env.AUTH_DEV_PASSWORD);
