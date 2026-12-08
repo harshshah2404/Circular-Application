@@ -162,6 +162,13 @@ export function PreviewNotice() {
   );
 }
 
-export function PageFrame({ children }: { children: ReactNode }) {
-  return <section className="module-view">{children}</section>;
+export function PageFrame({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const frameClassName = className ? `module-view ${className}` : "module-view";
+  return <section className={frameClassName}>{children}</section>;
 }

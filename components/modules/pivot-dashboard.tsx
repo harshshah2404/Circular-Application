@@ -184,7 +184,7 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
   }, []);
 
   return (
-    <PageFrame>
+    <PageFrame className="inventory-dashboard">
       <ModuleHeader
         title="Inventory Dashboard / Pivots"
         subtitle="Inventory and pending-order pivots from Google Sheets, with Taka and order-line drill-down."
