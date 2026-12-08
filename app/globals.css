@@ -2,16 +2,35 @@
 
 :root {
   color-scheme: light;
-  --brand: #2e6c80;
-  --brand-dark: #1f4e5f;
-  --brand-soft: #eef6f8;
-  --canvas: #f8fafc;
+  --brand: #003668;
+  --brand-dark: #00284d;
+  --brand-soft: #eaf1f8;
+  --brand-accent: #f2a900;
+  --brand-accent-soft: #fff5d6;
+  --canvas: #f4f7fa;
   --surface: #ffffff;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --muted: #64748b;
-  --danger: #b91c1c;
-  --success: #166534;
+  --border: #d8e0e8;
+  --text: #172b3d;
+  --muted: #64768a;
+  --danger: #b42318;
+  --success: #26734d;
+  --warning: #8a5a00;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-soft: var(--brand-accent-soft);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
 }
 
 * {
@@ -51,7 +70,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid #2e6c8070;
+  outline: 3px solid #00366880;
   outline-offset: 2px;
 }
 
@@ -89,7 +108,7 @@ a {
   width: 256px;
   flex-direction: column;
   transform: translateX(-100%);
-  background: linear-gradient(180deg, #235363 0%, #1b414e 100%);
+  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%);
   color: #fff;
   transition: transform 180ms ease;
 }
@@ -124,11 +143,11 @@ a {
 }
 
 .env-badge {
-  border: 1px solid #bbf7d05c;
+  border: 1px solid #f2a90080;
   border-radius: 999px;
-  background: #a5d6a733;
+  background: #f2a90024;
   padding: 0.15rem 0.45rem;
-  color: #bbf7d0;
+  color: #ffe3a3;
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -151,7 +170,7 @@ a {
 .user-info small {
   display: block;
   margin-top: 0.2rem;
-  color: #bbf7d0;
+  color: #ffe3a3;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -184,7 +203,7 @@ a {
   min-height: 100vh;
   place-items: center;
   padding: 1.25rem;
-  background: linear-gradient(140deg, #eef6f8, #f8fafc 55%);
+  background: linear-gradient(140deg, var(--brand-soft), var(--canvas) 55%);
 }
 
 .login-card {
@@ -316,7 +335,8 @@ a {
 }
 
 .nav-link[aria-current="page"] {
-  box-shadow: inset 3px 0 #a7f3d0;
+  background: #ffffff1a;
+  box-shadow: inset 3px 0 var(--brand-accent);
   font-weight: 700;
 }
 
@@ -388,9 +408,9 @@ a {
 
 .menu-button,
 .button-secondary {
-  border-color: #cbd5e1;
+  border-color: var(--border);
   background: #fff;
-  color: #334155;
+  color: var(--text);
 }
 
 .button-primary {
@@ -634,7 +654,7 @@ a {
   font-weight: 600;
 }
 
-.tab-button[aria-selected="true"] {
+.tab-button[aria-pressed="true"] {
   background: #fff;
   color: var(--brand-dark);
   box-shadow: 0 1px 3px #0f172a16;
@@ -691,7 +711,7 @@ a {
 .field textarea:focus,
 .control:focus {
   border-color: var(--brand);
-  outline: 3px solid #2e6c8030;
+  outline: 3px solid #00366830;
 }
 
 .checkbox-field {
@@ -758,6 +778,57 @@ a {
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+.inventory-dashboard .section-card {
+  border-color: var(--border);
+  box-shadow: 0 2px 8px #0036680a;
+}
+
+.inventory-dashboard .section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--brand-dark);
+}
+
+.inventory-dashboard .section-label::before {
+  width: 0.2rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: var(--brand-accent);
+  content: "";
+}
+
+.inventory-dashboard .tab-list {
+  background: var(--brand-soft);
+}
+
+.inventory-dashboard .tab-button {
+  color: var(--brand-dark);
+}
+
+.inventory-dashboard .tab-button[aria-pressed="true"] {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: inset 0 -3px var(--brand-accent), 0 1px 3px #00366820;
+}
+
+.inventory-dashboard .data-table th {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.inventory-dashboard .data-table tbody tr:hover {
+  background: var(--brand-accent-soft);
+}
+
+.inventory-dashboard .data-table tfoot th,
+.inventory-dashboard .data-table tfoot td {
+  border-top: 2px solid var(--border);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 800;
 }
 
 .data-table tbody tr:last-child td {
@@ -863,6 +934,7 @@ a {
 .mobile-bottom-nav a[aria-current="page"] {
   background: var(--brand-soft);
   color: var(--brand-dark);
+  box-shadow: inset 0 -2px var(--brand-accent);
   font-weight: 700;
 }
 
@@ -954,9 +1026,9 @@ a {
 }
 
 .tag-brand {
-  border-color: #bae6fd;
-  background: #f0f9ff;
-  color: #075985;
+  border-color: var(--border);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
 }
 
 .tag-warning {
