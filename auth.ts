@@ -89,7 +89,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           emailLabel: "UAT email",
           passwordLabel: "UAT password",
           emailEnvironmentVariable: "AUTH_UAT_EMAIL",
-          passwordEnvironmentVariable: "AUTH_UAT_PASSWORD",
+          passwordEnvironmentVariable: "AUTH_UAT_CODE",
           isEnabled: isUatTestLoginEnabled,
         })]
       : []),
