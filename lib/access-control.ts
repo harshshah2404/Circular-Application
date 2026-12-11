@@ -43,6 +43,7 @@ export interface AccessMutationResponse {
 export interface UpsertAccessPayload {
   email: string;
   role: Exclude<UserRole, "Unauthorized">;
+  password?: string;
 }
 
 export interface RemoveAccessPayload {
@@ -204,7 +205,7 @@ async function readAccessSheetForMutation() {
   const { sheets, spreadsheetId } = getGoogleSheetsConnection();
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: "Access_Control!A1:B",
+    range: "Access_Control!A1:C",
     valueRenderOption: "UNFORMATTED_VALUE",
   });
   return {
@@ -235,6 +236,7 @@ export async function upsertAccess(payload: UpsertAccessPayload): Promise<Access
 
   try {
     const { sheets, spreadsheetId, rows } = await readAccessSheetForMutation();
+    const password = typeof payload?.password === "string" ? payload.password : "";
     const matchingRows: number[] = [];
     for (let index = 1; index < rows.length; index += 1) {
       if (String(rows[index][0] ?? "").trim().toLowerCase() === email) {
@@ -242,32 +244,56 @@ export async function upsertAccess(payload: UpsertAccessPayload): Promise<Access
       }
     }
 
-    if (matchingRows.length > 0) {
-      await sheets.spreadsheets.values.batchUpdate({
-        spreadsheetId,
-        requestBody: {
-          valueInputOption: "USER_ENTERED",
-          data: matchingRows.map((row) => ({
-            range: `Access_Control!B${row}`,
-            values: [[role]],
-          })),
-        },
-      });
-    } else if (rows.length === 0) {
+    if (matchingRows.length === 0 && !password) {
+      return { status: "ERROR", message: "Enter a password when adding a new Access_Control user." };
+    }
+
+    if (rows.length === 0) {
       await sheets.spreadsheets.values.update({
         spreadsheetId,
-        range: "Access_Control!A1:B2",
-        valueInputOption: "USER_ENTERED",
-        requestBody: { values: [["Email", "Role"], [email, role]] },
+        range: "Access_Control!A1:C2",
+        valueInputOption: "RAW",
+        requestBody: {
+          values: [["Email", "Role", "Password"], [email, role, password]],
+        },
       });
     } else {
-      await sheets.spreadsheets.values.append({
-        spreadsheetId,
-        range: "Access_Control!A:B",
-        valueInputOption: "USER_ENTERED",
-        insertDataOption: "INSERT_ROWS",
-        requestBody: { values: [[email, role]] },
-      });
+      const passwordHeader = String(rows[0][2] ?? "").trim();
+      if (passwordHeader && passwordHeader.toLowerCase() !== "password") {
+        return {
+          status: "ERROR",
+          message: "Access_Control column C must be labeled Password before saving credentials.",
+        };
+      }
+      if (!passwordHeader) {
+        await sheets.spreadsheets.values.update({
+          spreadsheetId,
+          range: "Access_Control!C1",
+          valueInputOption: "RAW",
+          requestBody: { values: [["Password"]] },
+        });
+      }
+
+      if (matchingRows.length > 0) {
+        await sheets.spreadsheets.values.batchUpdate({
+          spreadsheetId,
+          requestBody: {
+            valueInputOption: "RAW",
+            data: matchingRows.flatMap((row) => [
+              { range: `Access_Control!B${row}`, values: [[role]] },
+              ...(password ? [{ range: `Access_Control!C${row}`, values: [[password]] }] : []),
+            ]),
+          },
+        });
+      } else {
+        await sheets.spreadsheets.values.append({
+          spreadsheetId,
+          range: "Access_Control!A:C",
+          valueInputOption: "RAW",
+          insertDataOption: "INSERT_ROWS",
+          requestBody: { values: [[email, role, password]] },
+        });
+      }
     }
     const accessList = await refreshedAccessList();
     return {

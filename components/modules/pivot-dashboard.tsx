@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getTakaDetails, refreshInventoryPivot } from "@/app/actions/inventory-pivot";
 import ActionButton from "@/components/ui/action-button";
 import Modal from "@/components/ui/modal";
+import QrPhotoInput from "@/components/ui/qr-photo-input";
 import SearchInput from "@/components/ui/search-input";
 import {
   EmptyTableRow,
@@ -95,6 +96,7 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [selection, setSelection] = useState<DetailSelection>(null);
   const [takaResult, setTakaResult] = useState<TakaDetailsResult | null>(null);
+  const [takaSearch, setTakaSearch] = useState("");
   const [takaLoading, setTakaLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -130,6 +132,7 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
     const requestId = ++takaRequestId.current;
     setSelection({ kind: "taka", itemCode, colour });
     setTakaResult(null);
+    setTakaSearch("");
     setTakaLoading(true);
 
     try {
@@ -177,9 +180,16 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
   const orderLines = data.status === "SUCCESS" && selection
     ? matchingOrderLines(data, selection)
     : [];
+  const visibleTakas = takaResult?.status === "SUCCESS"
+    ? takaResult.takas.filter((taka) =>
+      containsSearch(takaSearch, taka.barcode, taka.lotNo, taka.takaNo, taka.mill),
+    )
+    : [];
+  const visibleTakaStock = visibleTakas.reduce((total, taka) => total + taka.stock, 0);
   const closeDetails = useCallback(() => {
     takaRequestId.current += 1;
     setSelection(null);
+    setTakaSearch("");
     setTakaLoading(false);
   }, []);
 
@@ -215,6 +225,15 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
             span={8}
             value={search}
           />
+          <div className="field field-span-4">
+            <span className="field-label">Search by roll QR</span>
+            <QrPhotoInput
+              label="inventory pivots"
+              maxNumberOfSymbols={4}
+              mode="first"
+              onCodes={(codes) => setSearch(codes[0] ?? "")}
+            />
+          </div>
           <div className="field field-span-4">
             <span className="field-label">Pivot controls</span>
             <div className="button-row-compact">
@@ -559,8 +578,23 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
           ) : takaResult?.status === "SUCCESS" ? (
             <>
               <p className="muted">
-                {takaResult.totalTakas} Takas · {quantity(takaResult.totalStock)} total stock
+                {visibleTakas.length} of {takaResult.totalTakas} Takas · {quantity(visibleTakaStock)} matching stock
               </p>
+              <div className="qr-scan-field-tools">
+                <SearchInput
+                  label="Filter by lot, Taka, barcode, or mill"
+                  onChange={setTakaSearch}
+                  placeholder="Filter Taka details"
+                  span={12}
+                  value={takaSearch}
+                />
+                <QrPhotoInput
+                  label="Taka details"
+                  maxNumberOfSymbols={4}
+                  mode="first"
+                  onCodes={(codes) => setTakaSearch(codes[0] ?? "")}
+                />
+              </div>
               <div className="table-wrap">
                 <table className="data-table">
                   <caption>{takaResult.itemCode} · {takaResult.colour}</caption>
@@ -577,7 +611,7 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
                     </tr>
                   </thead>
                   <tbody>
-                    {takaResult.takas.length ? takaResult.takas.map((taka, index) => (
+                    {visibleTakas.length ? visibleTakas.map((taka, index) => (
                       <tr key={`${taka.barcode}:${taka.lotNo}:${taka.takaNo}:${index}`}>
                         <td>{taka.colour}</td>
                         <td>{taka.barcode}</td>
@@ -588,9 +622,9 @@ export default function PivotDashboard({ data }: { data: InventoryPivotResult })
                         <td>{taka.billNo}</td>
                         <td>{taka.billDate}</td>
                       </tr>
-                    )) : <EmptyTableRow columns={8}>No matching Taka rows were found.</EmptyTableRow>}
+                    )) : <EmptyTableRow columns={8}>No Taka rows match this search.</EmptyTableRow>}
                   </tbody>
-                  <tfoot><tr><th colSpan={4} scope="row">Total</th><td className="text-right">{quantity(takaResult.totalStock)}</td><td colSpan={3} /></tr></tfoot>
+                  <tfoot><tr><th colSpan={4} scope="row">Matching total</th><td className="text-right">{quantity(visibleTakaStock)}</td><td colSpan={3} /></tr></tfoot>
                 </table>
               </div>
             </>

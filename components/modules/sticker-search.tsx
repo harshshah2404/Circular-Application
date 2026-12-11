@@ -4,6 +4,8 @@ import { useEffect, useState, useTransition, type FormEvent } from "react";
 import {
   searchStickersAction,
 } from "@/app/actions/finished-goods";
+import TakaStickerPrinter from "@/components/modules/taka-sticker-printer";
+import QrPhotoInput from "@/components/ui/qr-photo-input";
 import { Field, ModuleHeader, PageFrame, StatusAlert, TabNav } from "@/components/ui/primitives";
 import type {
   PuthaSticker,
@@ -53,7 +55,12 @@ export default function StickerSearch({ recentLots }: { recentLots: RecentLotSum
   const stickers: Sticker[] = response?.status === "SUCCESS"
     ? response.mode === "TAKA" ? response.stickers : response.puthaStickers
     : [];
-  const selectedStickers = stickers.filter((sticker) => selected.includes(sticker.barcode));
+  const selectedTakaStickers = response?.status === "SUCCESS" && response.mode === "TAKA"
+    ? response.stickers.filter((sticker) => selected.includes(sticker.barcode))
+    : [];
+  const selectedPuthaStickers = response?.status === "SUCCESS" && response.mode === "PUTHA"
+    ? response.puthaStickers.filter((sticker) => selected.includes(sticker.barcode))
+    : [];
 
   useEffect(() => {
     if (!printing) return;
@@ -62,11 +69,10 @@ export default function StickerSearch({ recentLots }: { recentLots: RecentLotSum
     return () => window.removeEventListener("afterprint", handleAfterPrint);
   }, [printing]);
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function searchFor(searchQuery: string) {
     startTransition(async () => {
       try {
-        const result = await searchStickersAction({ query, mode, includeZero });
+        const result = await searchStickersAction({ query: searchQuery, mode, includeZero });
         setResponse(result);
         setSelected(result.status === "SUCCESS"
           ? (result.mode === "TAKA" ? result.stickers : result.puthaStickers).map((sticker) => sticker.barcode)
@@ -76,6 +82,18 @@ export default function StickerSearch({ recentLots }: { recentLots: RecentLotSum
         setSelected([]);
       }
     });
+  }
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    searchFor(query);
+  }
+
+  function scanStickerQuery(codes: string[]) {
+    const code = codes[0];
+    if (!code) return;
+    setQuery(code);
+    searchFor(code);
   }
 
   function printSelected() {
@@ -116,13 +134,16 @@ export default function StickerSearch({ recentLots }: { recentLots: RecentLotSum
             </Field>
           ) : null}
           <Field label={mode === "TAKA" ? "Search by lot, bill, barcode or item code" : "Search by order ID, party or barcode"} span={mode === "TAKA" ? 5 : 8}>
-            <input
-              autoComplete="off"
-              className="mono"
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder={mode === "TAKA" ? "e.g. L02799, bill number or barcode" : "Order number or party"}
-              value={query}
-            />
+            <div className="qr-scan-field-tools">
+              <input
+                autoComplete="off"
+                className="mono"
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                placeholder={mode === "TAKA" ? "e.g. L02799, bill number or barcode" : "Order number or party"}
+                value={query}
+              />
+              <QrPhotoInput label="sticker search" maxNumberOfSymbols={4} mode="first" onCodes={scanStickerQuery} />
+            </div>
           </Field>
           <div className="field field-span-3">
             <span className="field-label">Search</span>
@@ -152,7 +173,9 @@ export default function StickerSearch({ recentLots }: { recentLots: RecentLotSum
             <div className="form-actions">
               <button className="button button-secondary" onClick={() => setSelected(stickers.map((sticker) => sticker.barcode))} type="button">Select all</button>
               <button className="button button-secondary" onClick={() => setSelected([])} type="button">Select none</button>
-              <button className="button button-primary" disabled={!selectedStickers.length} onClick={printSelected} type="button">Print selected ({selectedStickers.length})</button>
+              {response?.status === "SUCCESS" && response.mode === "TAKA"
+                ? <TakaStickerPrinter stickers={selectedTakaStickers} />
+                : <button className="button button-primary" disabled={!selectedPuthaStickers.length} onClick={printSelected} type="button">Print selected ({selectedPuthaStickers.length})</button>}
             </div>
             <div className="table-wrap">
               <table className="data-table">
@@ -183,9 +206,11 @@ export default function StickerSearch({ recentLots }: { recentLots: RecentLotSum
                 </tbody>
               </table>
             </div>
-            <div className="sticker-print-area" data-print-active={printing ? "true" : "false"}>
-              <StickerPrintList stickers={selectedStickers} />
-            </div>
+            {response?.status === "SUCCESS" && response.mode === "PUTHA"
+              ? <div className="sticker-print-area" data-print-active={printing ? "true" : "false"}>
+                  <StickerPrintList stickers={selectedPuthaStickers} />
+                </div>
+              : null}
           </>
         ) : response?.status === "SUCCESS" ? <StatusAlert tone="warning">No sticker records were returned.</StatusAlert> : null}
       </section>

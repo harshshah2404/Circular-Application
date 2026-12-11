@@ -23,6 +23,7 @@ export default function AccessControlManager({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Exclude<UserRole, "Unauthorized">>("Floor");
+  const [password, setPassword] = useState("");
   const [feedback, setFeedback] = useState("");
   const [isPending, startTransition] = useTransition();
 
@@ -34,9 +35,12 @@ export default function AccessControlManager({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await upsertAccessAction({ email, role });
+      const result = await upsertAccessAction({ email, role, password });
       showResult(result);
-      if (result.status === "SUCCESS") setEmail("");
+      if (result.status === "SUCCESS") {
+        setEmail("");
+        setPassword("");
+      }
     });
   }
 
@@ -78,6 +82,15 @@ export default function AccessControlManager({
           >
             {editableRoles.map((option) => <option key={option} value={option}>{option}</option>)}
           </select>
+        </label>
+        <label className="access-control-field">
+          Password (required for new users; leave blank to keep current)
+          <input
+            autoComplete="new-password"
+            onChange={(event) => setPassword(event.target.value)}
+            type="password"
+            value={password}
+          />
         </label>
         <div className="form-actions">
           <button className="button button-primary" disabled={isPending} type="submit">

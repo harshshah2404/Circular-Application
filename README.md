@@ -25,23 +25,22 @@ Configure these server environment variables before starting the application:
 - `GOOGLE_CLIENT_EMAIL` and `GOOGLE_PRIVATE_KEY`: a service account with access to the configured spreadsheet.
 - `GOOGLE_SHEET_ID`: the spreadsheet ID for non-UAT environments. UAT uses `GOOGLE_SHEET_ID_UAT`.
 
-Do not add OAuth or service-account credentials to source control or expose them through `NEXT_PUBLIC_` variables. Google sign-in accepts verified Google email addresses; the server resolves each role from `Access_Control` and does not trust a role from the browser. `Admin` can manage access at `/access-control`; `Management` and `Admin` can use the existing management workflows, and `Floor` users have sensitive rates masked in supported data.
+Do not add OAuth or service-account credentials to source control or expose them through `NEXT_PUBLIC_` variables. Google sign-in accepts verified Google email addresses. Email/password sign-in checks the submitted credentials against the `Access_Control` sheet; it does not use local or UAT credential variables. The server independently resolves each role from `Access_Control` and does not trust a role from the browser. `Admin` can manage access at `/access-control`; `Management` and `Admin` can use the existing management workflows, and `Floor` users have sensitive rates masked in supported data.
 
-The `Access_Control` cache is invalidated after role changes. If an account is not listed, it receives the Access Denied view. For a new sheet, add the `Email` and `Role` header row and seed the first Admin account manually; the application then prevents removing the last Admin.
+The `Access_Control` sheet must have `Email`, `Role`, and `Password` headers in columns A:C. Passwords are stored as plain text in the sheet, so restrict spreadsheet access to trusted administrators and use unique passwords. Admins can add users and set or reset passwords from the Access Control section; leaving Password blank for an existing user preserves the current password. If an account is not listed, it receives the Access Denied view. Seed the first Admin row manually, including its password; the application then prevents removing the last Admin.
 
 ### Netlify UAT setup
 
 Netlify environment variables replace `.env.local` for deployed builds; configure these as server-only variables in the UAT site's environment settings:
 
 - `APP_ENVIRONMENT=uat` selects UAT behavior and the `GOOGLE_SHEET_ID_UAT` spreadsheet ID. Use the ID from the Google Sheets URL for `Order_Inventory_Tracker_Connect_UAT_HS`, not its display name.
-- `AUTH_ENABLE_UAT_LOGIN=true` and `AUTH_UAT_EMAIL` enable the UAT test login form. `AUTH_UAT_CODE` is checked only when signing in; configure it as a secret with Netlify **Functions/Runtime** scope, not **Builds** scope, so it is not embedded in build artifacts. Never put it in source control; use a strong, unique value.
 - Set `AUTH_SECRET`, `GOOGLE_CLIENT_EMAIL`, and `GOOGLE_PRIVATE_KEY` as usual, and grant the service account access to the UAT spreadsheet.
 
-The UAT spreadsheet must contain an `Access_Control` tab with email and role columns in A:B and a header row in row 1. Add the UAT test email there with the minimum role it needs; successful sign-in alone does not grant application access. The Google sign-in button remains available when Google OAuth variables are configured.
+The UAT spreadsheet must contain an `Access_Control` tab with email, role, and password columns in A:C and a header row in row 1. Add each user's email, role, and password there; successful sign-in alone does not grant application access. The Google sign-in button is always displayed, but Google authentication works only when its OAuth variables are configured.
 
 ### Local development sign-in without Google
 
-For local development only, set `AUTH_ENABLE_DEV_LOGIN=true`, `AUTH_DEV_EMAIL`, and `AUTH_DEV_PASSWORD` in `.env.local`. This enables a single fixed test identity and is only registered when `NODE_ENV` is `development`; never enable this mode or deploy it to production. Add the configured dev email to `Access_Control` with the role you want to test, then restart `npm run dev`. The normal `AUTH_SECRET` is still required. Turn the option off or remove the dev variables when Google OAuth is ready.
+Local development uses the same email/password credentials in the selected `Access_Control` sheet. Configure the local spreadsheet ID and service-account access as above, then add a user with a role and password in the sheet or through the Admin Access Control UI. No local email or password variables are required.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

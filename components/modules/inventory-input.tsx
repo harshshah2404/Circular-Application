@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import ConfirmationPrompt from "@/components/ui/confirmation-prompt";
+import TakaStickerPrinter from "@/components/modules/taka-sticker-printer";
 import {
   DataTable,
   Field,
@@ -21,7 +22,6 @@ import type {
   FinishedGoodsBootstrap,
   RecentLotSummary,
   SubmitDirectFGPayload,
-  TakaSticker,
 } from "@/lib/finished-goods-types";
 
 interface DirectRowState {
@@ -67,21 +67,6 @@ function directLengthPreview(value: string): { valid: boolean; total: number; co
   };
 }
 
-function PrintableTakaStickers({ stickers }: { stickers: readonly TakaSticker[] }) {
-  return (
-    <div className="sticker-print-grid">
-      {stickers.map((sticker) => (
-        <article className="sticker-card" key={sticker.barcode}>
-          <strong>{sticker.itemCode}</strong>
-          <span>{sticker.lotNo} · {sticker.takaNo} · {sticker.colour}</span>
-          <span>{sticker.mtrs.toFixed(2)} m</span>
-          <code>{sticker.barcode}</code>
-        </article>
-      ))}
-    </div>
-  );
-}
-
 export default function InventoryInput({ initialData }: { initialData: FinishedGoodsBootstrap }) {
   const [bootstrap, setBootstrap] = useState(initialData);
   const [mode, setMode] = useState<"direct" | "milljob">("direct");
@@ -101,15 +86,7 @@ export default function InventoryInput({ initialData }: { initialData: FinishedG
   const [result, setResult] = useState<FinishedGoodsActionResponse | null>(null);
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [selectedStickers, setSelectedStickers] = useState<string[]>([]);
-  const [printing, setPrinting] = useState(false);
   const [busy, startTransition] = useTransition();
-
-  useEffect(() => {
-    if (!printing) return;
-    const handleAfterPrint = () => setPrinting(false);
-    window.addEventListener("afterprint", handleAfterPrint);
-    return () => window.removeEventListener("afterprint", handleAfterPrint);
-  }, [printing]);
 
   const selectedJob = bootstrap.openMillJobs.find((job) => job.rmLotId === selectedRmLotId);
   const directSummary = rows.reduce((summary, row) => {
@@ -205,11 +182,6 @@ export default function InventoryInput({ initialData }: { initialData: FinishedG
     setSelectedStickers((current) => current.includes(barcode)
       ? current.filter((value) => value !== barcode)
       : [...current, barcode]);
-  }
-
-  function printSelected() {
-    setPrinting(true);
-    window.requestAnimationFrame(() => window.print());
   }
 
   const printableStickers = result?.status === "SUCCESS"
@@ -347,7 +319,7 @@ export default function InventoryInput({ initialData }: { initialData: FinishedG
           <div className="form-actions">
             <button className="button button-secondary button-small" onClick={() => setSelectedStickers(result.stickers.map((sticker) => sticker.barcode))} type="button">Select all</button>
             <button className="button button-secondary button-small" onClick={() => setSelectedStickers([])} type="button">Select none</button>
-            <button className="button button-primary button-small" disabled={!printableStickers.length} onClick={printSelected} type="button">Print selected ({printableStickers.length})</button>
+            <TakaStickerPrinter stickers={printableStickers} />
           </div>
           <div className="table-wrap">
             <table className="data-table">
@@ -360,9 +332,6 @@ export default function InventoryInput({ initialData }: { initialData: FinishedG
                 </tr>
               ))}</tbody>
             </table>
-          </div>
-          <div className="sticker-print-area" data-print-active={printing ? "true" : "false"}>
-            <PrintableTakaStickers stickers={printableStickers} />
           </div>
         </section>
       ) : null}

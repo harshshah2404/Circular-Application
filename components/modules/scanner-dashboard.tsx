@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "@/components/ui/modal";
 import QrScannerPanel from "@/components/ui/qr-scanner-panel";
+import QrPhotoInput from "@/components/ui/qr-photo-input";
 import FloorExceptionsPanel from "@/components/modules/floor-exceptions-panel";
 import {
   discardOrderLineAction,
@@ -87,6 +88,7 @@ export default function ScannerDashboard({
   const [partialPrompt, setPartialPrompt] = useState<Extract<ProcessBatchActionResult, { status: "PARTIAL_CONFIRM" }> | null>(null);
   const [pendingPartialOrderId, setPendingPartialOrderId] = useState("");
   const [allottedActions, setAllottedActions] = useState<Record<number, { action: string; targetOrderId: string }>>({});
+  const [allottedSearch, setAllottedSearch] = useState("");
   const [allottedMessage, setAllottedMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [puthaStickers, setPuthaStickers] = useState<PuthaSticker[]>([]);
   const [dispatchPartyFilter, setDispatchPartyFilter] = useState("");
@@ -100,6 +102,18 @@ export default function ScannerDashboard({
     () => data.orderLines.filter((line) => !selectedOrderId || line.orderId === selectedOrderId),
     [data.orderLines, selectedOrderId],
   );
+  const visibleAllottedLines = useMemo(() => {
+    const query = allottedSearch.trim().toLocaleLowerCase();
+    return data.allottedLines.filter((line) =>
+      !query || [
+        line.orderId,
+        line.partyName,
+        line.itemCode,
+        line.colour,
+        line.barcode,
+      ].some((value) => value.toLocaleLowerCase().includes(query)),
+    );
+  }, [allottedSearch, data.allottedLines]);
   const selectableOrders = data.openOrders;
   const visibleDispatchRows = useMemo(() => {
     const filter = dispatchPartyFilter.trim().toUpperCase();
@@ -258,7 +272,36 @@ export default function ScannerDashboard({
   }
 
   function appendScannedCodes(codes: string[]) {
-    setBarcode((current) => [...splitBarcodes(current), ...codes].join(", "));
+    const incoming = [...new Set(codes.map((code) => code.trim().toUpperCase()).filter(Boolean))];
+    if (!incoming.length) return;
+    setBarcode((current) => {
+      const merged = [...new Set([...splitBarcodes(current).map((code) => code.toUpperCase()), ...incoming])];
+      return `${merged.join(", ")}, `;
+    });
+    setBatchLookupValue(incoming.join(", "));
+    startTransition(async () => {
+      try {
+        setBatchLookup(await lookupRollsBatchAction(incoming));
+      } catch (error) {
+        console.error("Could not look up photo-scanned rolls.", error);
+        setBatchLookup({
+          status: "ERROR",
+          message: "Scanned rolls were added, but their details could not be loaded. Use Look up batch to retry.",
+        });
+      }
+    });
+  }
+
+  function removeQueuedCode(codeToRemove: string) {
+    setBarcode((current) => {
+      const remaining = splitBarcodes(current).filter((code) => code.toUpperCase() !== codeToRemove);
+      return remaining.length ? `${remaining.join(", ")}, ` : "";
+    });
+  }
+
+  function inspectQueuedCode(code: string) {
+    setSingleLookupBarcode(code);
+    startTransition(async () => setSingleLookup(await lookupRollAction(code)));
   }
 
   return (
@@ -315,6 +358,27 @@ export default function ScannerDashboard({
             {scanMessage ? <div className="scanner-action-message"><StatusAlert tone={scanMessage.tone}>{scanMessage.text}</StatusAlert></div> : null}
           </section>
           <QrScannerPanel onCodes={appendScannedCodes} />
+          <section className="section-card">
+            <h2 className="section-label">Scan a label photo</h2>
+            <p className="muted">Capture one or more roll labels. Scanned rolls are added to the cut queue and looked up together.</p>
+            <QrPhotoInput
+              label="order cuts"
+              maxNumberOfSymbols={12}
+              mode="all"
+              onCodes={appendScannedCodes}
+              showPreview
+            />
+            {splitBarcodes(barcode).length ? (
+              <div aria-label="Scanned roll queue" className="qr-code-queue">
+                {splitBarcodes(barcode).map((code) => (
+                  <span className="qr-code-queue-item mono" key={code}>
+                    <button onClick={() => inspectQueuedCode(code)} type="button">{code}</button>
+                    <button aria-label={`Remove ${code} from scan queue`} onClick={() => removeQueuedCode(code.toUpperCase())} type="button">×</button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </section>
 
           <section className="section-card">
             <h2 className="section-label">Roll QR Lookup</h2>
@@ -394,12 +458,28 @@ export default function ScannerDashboard({
                 {pending ? "Processing…" : "Process selected actions"}
               </button>
             </div>
+            <div className="qr-scan-field-tools section-gap-top">
+              <Field label="Filter by order, party, quality, shade, or barcode" span={8}>
+                <input
+                  autoComplete="off"
+                  onChange={(event) => setAllottedSearch(event.currentTarget.value)}
+                  placeholder="Search Allotted Orders"
+                  value={allottedSearch}
+                />
+              </Field>
+              <QrPhotoInput
+                label="Allotted Orders"
+                maxNumberOfSymbols={4}
+                mode="first"
+                onCodes={(codes) => setAllottedSearch(codes[0] ?? "")}
+              />
+            </div>
             {allottedMessage ? <StatusAlert tone={allottedMessage.tone}>{allottedMessage.text}</StatusAlert> : null}
             <div className="table-wrap"><table className="data-table">
               <caption>Allotted roll actions: ship, prepare Putha labels, un-allot, or reassign</caption>
               <thead><tr><th>Order #</th><th>Party</th><th>Quality</th><th>Shade</th><th>Lot / Taka</th><th>Cut Mtrs</th><th>Barcode</th><th>Current status</th><th>Action</th><th>Reassign Order</th></tr></thead>
               <tbody>
-                {data.allottedLines.length ? data.allottedLines.map((line) => (
+                {visibleAllottedLines.length ? visibleAllottedLines.map((line) => (
                   <AllottedQueueRow
                     choice={allottedActions[line.sheetRow] ?? { action: "", targetOrderId: "" }}
                     key={line.sheetRow}
@@ -407,7 +487,7 @@ export default function ScannerDashboard({
                     onChange={(update) => updateAllottedAction(line.sheetRow, update)}
                     pending={pending}
                   />
-                )) : <EmptyTableRow columns={10}>No allotted orders loaded.</EmptyTableRow>}
+                )) : <EmptyTableRow columns={10}>{allottedSearch ? "No allotted orders match this search." : "No allotted orders loaded."}</EmptyTableRow>}
               </tbody>
             </table></div>
             <p className="field-hint">Available actions: S (ship), P (Putha label), S,P (ship and label), U (un-allot), or R (reassign).</p>

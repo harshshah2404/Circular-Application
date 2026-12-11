@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import {
   processFentAction,
   refreshFloorExceptionDataAction,
@@ -8,6 +8,8 @@ import {
   submitCustomerReturnAction,
 } from "@/app/actions/floor-exceptions";
 import { lookupRollAction } from "@/app/actions/scanner";
+import TakaStickerPrinter from "@/components/modules/taka-sticker-printer";
+import QrPhotoInput from "@/components/ui/qr-photo-input";
 import { Field, SectionCard, StatusAlert, TabNav } from "@/components/ui/primitives";
 import type { LookupRollResult } from "@/lib/scanner-types";
 import type {
@@ -26,25 +28,14 @@ const exceptionTabs = [
   { id: "return", label: "Customer Return" },
 ];
 
-function StickerPreview({
-  stickers,
-  printing,
-  onPrint,
-}: {
-  stickers: readonly TakaSticker[];
-  printing: boolean;
-  onPrint: () => void;
-}) {
+function StickerPreview({ stickers }: { stickers: readonly TakaSticker[] }) {
   if (!stickers.length) return null;
   return (
     <SectionCard title={`Generated Taka Stickers (${stickers.length})`}>
       <div className="form-actions">
-        <button className="button button-secondary" onClick={onPrint} type="button">Print stickers</button>
+        <TakaStickerPrinter stickers={stickers} />
       </div>
       <StickerCards stickers={stickers} />
-      <div className="sticker-print-area" data-print-active={printing ? "true" : "false"}>
-        <StickerCards stickers={stickers} />
-      </div>
     </SectionCard>
   );
 }
@@ -95,32 +86,38 @@ export default function FloorExceptionsPanel({
   const [reason, setReason] = useState("");
   const [lotNo, setLotNo] = useState("");
   const [lookup, setLookup] = useState<LookupRollResult | null>(null);
+  const [lookupPending, setLookupPending] = useState(false);
   const [result, setResult] = useState<FloorExceptionResult | null>(null);
-  const [printing, setPrinting] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState("");
   const [busy, startTransition] = useTransition();
 
   const stickers = result?.status === "SUCCESS" ? result.stickers ?? [] : [];
 
-  useEffect(() => {
-    if (!printing) return;
-    const handleAfterPrint = () => setPrinting(false);
-    window.addEventListener("afterprint", handleAfterPrint);
-    return () => window.removeEventListener("afterprint", handleAfterPrint);
-  }, [printing]);
-
   function showResult(next: FloorExceptionResult) {
     setResult(next);
   }
 
+  async function loadRollLookup(code: string) {
+    setLookupPending(true);
+    try {
+      setLookup(await lookupRollAction(code));
+    } catch {
+      setLookup({ status: "ERROR", message: "Roll lookup failed. Check your access and the Sheets connection, then retry." });
+    } finally {
+      setLookupPending(false);
+    }
+  }
+
   function lookupBarcode() {
-    startTransition(async () => {
-      try {
-        setLookup(await lookupRollAction(barcode));
-      } catch {
-        setLookup({ status: "ERROR", message: "Roll lookup failed. Check your access and the Sheets connection, then retry." });
-      }
-    });
+    void loadRollLookup(barcode);
+  }
+
+  function scanExceptionBarcode(codes: string[]) {
+    const code = codes[0];
+    if (!code) return;
+    setBarcode(code);
+    setLookup(null);
+    void loadRollLookup(code);
   }
 
   function submitFent(event: FormEvent<HTMLFormElement>) {
@@ -202,11 +199,6 @@ export default function FloorExceptionsPanel({
     setLookup(null);
   }
 
-  function printStickers() {
-    setPrinting(true);
-    window.requestAnimationFrame(() => window.print());
-  }
-
   const middlePieces = goodPieces.split(",").map((piece) => Number.parseFloat(piece.trim()))
     .filter((piece) => Number.isFinite(piece) && piece > 0)
     .sort((first, second) => second - first);
@@ -231,15 +223,18 @@ export default function FloorExceptionsPanel({
           <form onSubmit={submitFent}>
             <div className="field-grid">
               <Field label="Roll barcode *" span={6}>
-                <input autoComplete="off" className="mono" onChange={(event) => {
-                  setBarcode(event.currentTarget.value);
-                  setLookup(null);
-                }} placeholder="Scan or enter roll barcode" required value={barcode} />
+                <div className="qr-scan-field-tools">
+                  <input autoComplete="off" className="mono" onChange={(event) => {
+                    setBarcode(event.currentTarget.value);
+                    setLookup(null);
+                  }} placeholder="Scan or enter roll barcode" required value={barcode} />
+                  <QrPhotoInput label="floor exception" maxNumberOfSymbols={4} mode="first" onCodes={scanExceptionBarcode} />
+                </div>
               </Field>
               <div className="field field-span-2">
                 <span className="field-label">Roll lookup</span>
-                <button className="button button-secondary button-small" disabled={busy || !barcode.trim()} onClick={lookupBarcode} type="button">
-                  {busy ? "Loading…" : "Preview roll"}
+                <button className="button button-secondary button-small" disabled={busy || lookupPending || !barcode.trim()} onClick={lookupBarcode} type="button">
+                  {lookupPending ? "Loading…" : "Preview roll"}
                 </button>
               </div>
               <Field label="Fent mode *" span={4}>
@@ -265,7 +260,7 @@ export default function FloorExceptionsPanel({
               <p className="field-hint">Longest-piece-first order: {middlePieces.map((piece) => `${piece}m`).join(" · ")}</p>
             ) : null}
             <div className="form-actions">
-              <button className="button button-primary" disabled={busy || !barcode.trim()} type="submit">{busy ? "Processing…" : "Process Fent"}</button>
+              <button className="button button-primary" disabled={busy || lookupPending || !barcode.trim()} type="submit">{busy ? "Processing…" : "Process Fent"}</button>
             </div>
           </form>
         </SectionCard>
@@ -274,15 +269,18 @@ export default function FloorExceptionsPanel({
           <form onSubmit={submitRefinish}>
             <div className="field-grid">
               <Field label="Roll barcode *" span={6}>
-                <input autoComplete="off" className="mono" onChange={(event) => {
-                  setBarcode(event.currentTarget.value);
-                  setLookup(null);
-                }} placeholder="Scan or enter roll barcode" required value={barcode} />
+                <div className="qr-scan-field-tools">
+                  <input autoComplete="off" className="mono" onChange={(event) => {
+                    setBarcode(event.currentTarget.value);
+                    setLookup(null);
+                  }} placeholder="Scan or enter roll barcode" required value={barcode} />
+                  <QrPhotoInput label="floor exception" maxNumberOfSymbols={4} mode="first" onCodes={scanExceptionBarcode} />
+                </div>
               </Field>
               <div className="field field-span-2">
                 <span className="field-label">Roll lookup</span>
-                <button className="button button-secondary button-small" disabled={busy || !barcode.trim()} onClick={lookupBarcode} type="button">
-                  {busy ? "Loading…" : "Preview roll"}
+                <button className="button button-secondary button-small" disabled={busy || lookupPending || !barcode.trim()} onClick={lookupBarcode} type="button">
+                  {lookupPending ? "Loading…" : "Preview roll"}
                 </button>
               </div>
               <Field label="Re-Finish mill" span={4} hint="Leave blank to use the current roll mill.">
@@ -299,7 +297,7 @@ export default function FloorExceptionsPanel({
             </div>
             <RollPreview result={lookup} />
             <div className="form-actions">
-              <button className="button button-primary" disabled={busy || !barcode.trim()} type="submit">{busy ? "Transferring…" : "Send to RF"}</button>
+              <button className="button button-primary" disabled={busy || lookupPending || !barcode.trim()} type="submit">{busy ? "Transferring…" : "Send to RF"}</button>
             </div>
           </form>
         </SectionCard>
@@ -344,7 +342,7 @@ export default function FloorExceptionsPanel({
       {result ? (
         <StatusAlert tone={result.status === "SUCCESS" ? "success" : "error"}>{result.message}</StatusAlert>
       ) : null}
-      <StickerPreview onPrint={printStickers} printing={printing} stickers={stickers} />
+      <StickerPreview stickers={stickers} />
       <span className="sr-only" aria-live="polite">{busy ? "Floor exception action in progress" : ""}</span>
     </div>
   );
